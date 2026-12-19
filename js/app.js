@@ -35,8 +35,7 @@
   function setStatus(t, jenis) { const e = $('#statusId'); e.textContent = t; e.className = 'status' + (jenis ? ' ' + jenis : ''); }
   function setAspek() {
     const a = Vision.aspek();
-    $('#kamWrapId').style.aspectRatio = String(a);
-    $('#pip').style.aspectRatio = String(a);
+    [$('#kamWrapId'), $('#pip')].forEach(el => { el.style.setProperty('--asp', String(a)); el.style.aspectRatio = String(a); });
   }
   function mmss(d) { d = Math.max(0, Math.ceil(d)); return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); }
 
@@ -375,7 +374,7 @@
     const ol = $('#papanJuara'); ol.innerHTML = '';
     const r2 = await Api.ambilPapanJuara();
     if (r2.success && r2.data && r2.data.length) {
-      r2.data.forEach((x, i) => {
+      r2.data.slice(0, 5).forEach((x, i) => {
         const li = document.createElement('li');
         li.textContent = (MEDALI[i] || (i + 1) + '.') + ' ' + x.nama + ' — ' + x.skor + ' poin (' + x.kelas + ')';
         ol.appendChild(li);

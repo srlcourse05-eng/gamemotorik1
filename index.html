@@ -60,10 +60,12 @@
     </header>
     <div class="id-grid">
       <div class="kam-box">
-        <div class="kam-wrap" id="kamWrapId">
-          <video id="vidId" muted playsinline></video>
-          <canvas id="ovId"></canvas>
-          <div id="hitungId" class="hitung"></div>
+        <div class="kam-stage">
+          <div class="kam-wrap" id="kamWrapId">
+            <video id="vidId" muted playsinline></video>
+            <canvas id="ovId"></canvas>
+            <div id="hitungId" class="hitung"></div>
+          </div>
         </div>
         <p id="statusId" class="status">Meminta izin kamera…</p>
         <div class="aksi">
@@ -134,19 +136,23 @@
   <!-- ===== 5. PERINGKAT ===== -->
   <section id="s-hasil" class="screen">
     <div class="hasil-wrap">
-      <h2 class="hasil-judul">🏆 Peringkat</h2>
-      <p id="hasilInfo" class="hasil-info"></p>
-      <div id="podium" class="podium"></div>
-      <ol id="rankList" class="rank-list"></ol>
-      <div class="aksi">
-        <button id="btnMainLagi" class="btn btn-hijau" type="button">🔁 Main Lagi</button>
-        <button id="btnPilihArena" class="btn btn-kuning" type="button">🏟️ Pilih Arena</button>
-        <button id="btnHasilKeluar" class="btn btn-merah" type="button">🚪 Keluar</button>
+      <div class="hasil-kiri">
+        <h2 class="hasil-judul">🏆 Peringkat</h2>
+        <p id="hasilInfo" class="hasil-info"></p>
+        <div id="podium" class="podium"></div>
+        <div class="aksi">
+          <button id="btnMainLagi" class="btn btn-hijau" type="button">🔁 Main Lagi</button>
+          <button id="btnPilihArena" class="btn btn-kuning" type="button">🏟️ Pilih Arena</button>
+          <button id="btnHasilKeluar" class="btn btn-merah" type="button">🚪 Keluar</button>
+        </div>
+        <p id="simpanInfo" class="status"></p>
       </div>
-      <p id="simpanInfo" class="status"></p>
-      <div class="kartu juara">
-        <h3>🥇 Papan Juara</h3>
-        <ol id="papanJuara"><li class="kosong">Memuat…</li></ol>
+      <div class="hasil-kanan">
+        <ol id="rankList" class="rank-list"></ol>
+        <div class="kartu juara">
+          <h3>🥇 Papan Juara</h3>
+          <ol id="papanJuara"><li class="kosong">Memuat…</li></ol>
+        </div>
       </div>
     </div>
   </section>

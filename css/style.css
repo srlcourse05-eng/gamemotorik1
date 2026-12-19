@@ -1,16 +1,16 @@
 :root{
   --merah:#ff2e4d; --hijau:#18d96b; --kuning:#ffd23f; --biru:#19b5ff;
-  --kartu:rgba(16,22,58,.84); --font:'Fredoka','Trebuchet MS','Comic Sans MS',system-ui,sans-serif;
+  --foot:30px;--kartu:rgba(16,22,58,.84); --font:'Fredoka','Trebuchet MS','Comic Sans MS',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html,body{height:100%;background:#070b1f;color:#fff;font-family:var(--font);overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font-family:inherit}
 #vidSumber{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
-#app{position:fixed;left:0;right:0;top:0;bottom:30px}
+#app{position:fixed;left:0;right:0;top:0;bottom:var(--foot)}
 .screen{position:absolute;inset:0;display:none;overflow:auto}
 .screen.aktif{display:block}
-#footer{position:fixed;left:0;right:0;bottom:0;height:30px;display:flex;align-items:center;justify-content:center;
+#footer{position:fixed;left:0;right:0;bottom:0;height:var(--foot);display:flex;align-items:center;justify-content:center;
   background:linear-gradient(90deg,#1a0b3b,#0b1a4a,#1a0b3b);font-size:.82rem;letter-spacing:.06em;z-index:60;border-top:1px solid rgba(255,255,255,.15)}
 #footer strong{color:var(--kuning)}
 
@@ -148,7 +148,7 @@ button,input,select{font-family:inherit}
 .juara .kosong{opacity:.7;list-style:none;margin-left:-22px}
 
 /* ---------- toast & modal ---------- */
-.toast{position:fixed;left:50%;bottom:46px;transform:translate(-50%,20px);max-width:92%;background:#fff;color:#12163a;padding:.7em 1.2em;border-radius:14px;font-weight:600;z-index:80;opacity:0;pointer-events:none;transition:all .25s;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast{position:fixed;left:50%;bottom:calc(var(--foot) + 16px);transform:translate(-50%,20px);max-width:92%;background:#fff;color:#12163a;padding:.7em 1.2em;border-radius:14px;font-weight:600;z-index:80;opacity:0;pointer-events:none;transition:all .25s;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast.tampil{opacity:1;transform:translate(-50%,0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal-kotak{background:#1a2260;border:2px solid #fff4;border-radius:22px;padding:22px;max-width:420px;text-align:center;font-size:1.1rem}
@@ -164,3 +164,88 @@ button,input,select{font-family:inherit}
   .pip{width:clamp(150px,34vw,260px)}
 }
 @media (max-height:520px){ .chips{display:none} }
+
+
+/* =====================================================================
+   MODE PAS LAYAR (PC, laptop, IFP): semua halaman muat satu layar, tanpa scroll.
+   Ukuran huruf & elemen mengikuti tinggi/lebar layar, jadi di IFP 1080p/4K otomatis membesar.
+   ===================================================================== */
+@media (min-width:861px) and (min-height:520px){
+  :root{--foot:1.9rem}
+  html{font-size:clamp(14px,min(2vh,1.15vw),38px)}
+  #footer{font-size:.8rem}
+  .screen{overflow:hidden}
+  #s-id.aktif,#s-arena.aktif,#s-hasil.aktif{display:flex;flex-direction:column}
+  .bar{position:static;flex:none;padding:.5rem 1rem}
+  .bar h2{font-size:1.5rem}
+  .btn{font-size:1rem}.btn-kecil{font-size:.85rem}
+  .btn-besar{font-size:1.2rem;padding:.6em 1.2em}
+
+  /* 1. masuk */
+  .masuk-wrap{min-height:0;height:100%;padding:.6rem 1rem;gap:1.2vh}
+  .dot{width:1.2rem;height:1.2rem}
+  .judul{font-size:min(7vw,10.5vh)}
+  .sub{font-size:min(2.3vw,2.6vh);max-width:40rem}
+  .masuk-kartu{width:min(27rem,100%);padding:1.4vh 1.2rem;gap:.5vh}
+  .masuk-kartu input,.masuk-kartu select{padding:.5em .8em;font-size:1rem}
+  .masuk-kartu .btn{margin-top:.6vh}
+  .masuk-kartu small{font-size:.78rem}
+  .cara{width:min(27rem,100%);padding:.5rem 1rem;position:relative}
+  .cara ol{position:absolute;left:0;right:0;bottom:calc(100% + .5rem);margin:0;padding:1rem 1rem 1rem 2.2rem;background:#12185a;border:1px solid #fff4;border-radius:1rem;font-size:.9rem;text-align:left;z-index:5}
+
+  /* 2. kenali pemain */
+  .id-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1rem;padding:.8rem 1rem;width:100%;max-width:none}
+  .kam-box{min-height:0;display:flex;flex-direction:column}
+  .kam-stage{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+  .kam-wrap{width:min(100cqw,calc(100cqh * var(--asp,1.7778)));aspect-ratio:var(--asp,1.7778)}
+  .status{margin-top:.4rem;font-size:.95rem}
+  .kam-box .aksi{margin-top:.5rem;gap:.6rem}
+  .kam-box .btn{padding:.55em 1em;font-size:.95rem}
+  .slot-list{min-height:0;display:grid;grid-auto-rows:minmax(0,5.2rem);align-content:start;gap:.5rem}
+  .slot{padding:.4rem .6rem;gap:.7rem}
+  .slot img{height:100%;width:auto;aspect-ratio:1;max-height:4.4rem}
+  .slot-info input{padding:.3em .6em;font-size:1rem}
+  .tag{margin-top:.2rem;font-size:.75rem}
+  .slot-kosong{padding:0 .4rem}
+
+  /* 3. arena */
+  .arena-wrap{flex:1;min-height:0;max-width:none;width:100%;padding:.8rem 1rem;gap:1rem;grid-template-columns:minmax(0,1fr) 19rem;align-items:stretch}
+  .arena-grid{min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:.8rem}
+  .arena-kartu{display:flex;flex-direction:column;min-height:0;border-width:.25rem}
+  .arena-kartu canvas{flex:1;min-height:0;width:100%;height:0;aspect-ratio:auto;object-fit:cover}
+  .arena-info{padding:.4rem .7rem;flex:none}
+  .arena-info b{font-size:1rem}
+  .arena-info span{font-size:.75rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .atur{position:static;min-height:0;justify-content:center;gap:.7rem;padding:1rem}
+  .atur h3{font-size:1.2rem}
+  .atur input[type=number]{padding:.5em .8em;font-size:1rem}
+  .atur legend{font-size:.85rem}
+
+  /* 4. permainan */
+  .hud-kiri{left:.8rem;top:.6rem;padding:.4rem .8rem}
+  .hud-kanan{right:.8rem;top:.6rem}
+  .hud-tengah{top:.6rem}
+  .lampu-badge{font-size:1.2rem}.waktu{font-size:2.2rem}
+  .btn-hud{font-size:.9rem;padding:.5em .85em}
+  .chips{left:.8rem;top:7.2rem;width:14rem;gap:.45rem}
+  .chip img{width:2.5rem;height:2.5rem}
+  .pip{right:.8rem;bottom:.8rem;width:min(26rem,30vw)}
+
+  /* 5. peringkat */
+  .hasil-wrap{flex:1;min-height:0;max-width:none;width:100%;margin:0;padding:.8rem 1.4rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.2rem}
+  .hasil-kiri{display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .hasil-judul{font-size:2.6rem}
+  .hasil-info{margin:.2rem 0 .6rem;font-size:.95rem}
+  .podium{min-height:0;margin:.4rem 0 .8rem}
+  .pod{padding:.5rem .3rem}
+  .pod img{width:3.4rem;height:3.4rem}
+  .pod1{min-height:11rem}.pod2{min-height:9rem}.pod3{min-height:7.5rem}
+  .hasil-kanan{display:flex;flex-direction:column;gap:.7rem;min-height:0}
+  .rank-list{flex:1;min-height:0;gap:.35rem}
+  .rank-list li{flex:1;min-height:0;max-height:3.8rem;padding:.25rem .8rem;gap:.7rem}
+  .rank-list img{height:100%;width:auto;aspect-ratio:1;max-height:2.8rem}
+  .rank-list .sk{font-size:1.2rem}
+  .juara{margin:0;padding:.7rem 1.2rem;flex:none}
+  .juara h3{font-size:1.1rem}
+  .juara ol{margin:.3rem 0 0 1.4rem;line-height:1.5;font-size:.9rem}
+}

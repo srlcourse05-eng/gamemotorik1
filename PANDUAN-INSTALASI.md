@@ -71,3 +71,8 @@ git push -u origin main
 | "GAS_URL belum diisi" | Isi `js/config.js` lalu push ulang |
 | Papan juara gagal | Deploy GAS harus *Anyone*; setelah ubah kode buat **New deployment** |
 | Pemain gugur padahal diam | Pilih kepekaan **Mudah**, perbaiki cahaya, dan minta pemain berdiri lebih jauh |
+
+## G. Tampilan layar
+- Di PC, laptop, dan IFP (lebar ≥ 861 px) semua halaman dibuat **muat satu layar tanpa scroll**; ukuran huruf dan tombol mengikuti ukuran layar.
+- Di layar kecil (HP/tablet) halaman tetap bisa di-scroll.
+- Tekan **F11** (atau tombol ⛶ saat bermain) untuk layar penuh.

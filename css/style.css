@@ -342,7 +342,7 @@ body[data-layar="s-game"] .btn-fs{display:none}
   .chip img{width:2rem;height:2rem}
   .cinfo b{font-size:.75rem}
   .cst{font-size:.6rem}
-  .pip{left:50%;right:auto;transform:translateX(-50%);bottom:.5rem;width:min(94vw,48vh)}
+  .pip{left:auto;right:.5rem;transform:none;bottom:.5rem;width:min(44vw,calc(26vh * var(--asp,1.7778)))}
 
   /* 5. peringkat */
   .hasil-wrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:.5rem .7rem;gap:.5rem;width:100%;max-width:none;margin:0}

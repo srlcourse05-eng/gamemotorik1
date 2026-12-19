@@ -34,7 +34,7 @@ const Game = (() => {
       fase: 'hitung', faseT: 0, t: 0, turn: 0, light: 'off', sisa: o.durasi,
       armed: false, armT: 0, merahT: 0, merahDur: 3, durHijau: 5,
       selesai: false, endT: 0, dikirim: false, sebab: '', hudT: 0, cd: 4, lastTik: -1,
-      peta: new Map(), orangAll: [], hasil: null, frame: 0
+      peta: new Map(), orangAll: [], hasil: null, frame: 0, scanOn: false
     };
     Sfx.stopNyanyi();
     o.ui.chips(G.players);
@@ -44,7 +44,7 @@ const Game = (() => {
 
   function berhenti() {
     cancelAnimationFrame(raf); raf = 0;
-    Sfx.stopNyanyi();
+    Sfx.stopNyanyi(); Sfx.stopScan();
     if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) { /* abaikan */ } }
     G = null;
   }
@@ -105,13 +105,17 @@ const Game = (() => {
       g.light = 'green';
       g.durHijau = Math.max(2.8, rand(3.8, 7.2) - prog * 1.2);
       g.players.forEach(p => { p.peringatan = p.idle > IDLE_WARN; p.meter = 0; });
-      Sfx.hijau(); Sfx.nyanyi();
+      Sfx.stopScan(); g.scanOn = false;
+      Sfx.hijau();
+      const judul = Sfx.nyanyi();
+      if (g.ui.lagu) g.ui.lagu(judul);
       g.ui.banner('LAMPU HIJAU! GERAK!', 'hijau', 1100);
     } else if (f === 'merah') {
       g.light = 'red'; g.armed = false; g.armT = 0;
       g.merahDur = rand(2.6, 4.4) + prog * 1.2;
       g.players.forEach(p => { p.hitT = 0; p.hitN = 0; p.armed = false; p.ref = null; p.meter = 0; p.peringatan = false; });
-      Sfx.stopNyanyi(); Sfx.merah(); Sfx.putar();
+      Sfx.stopNyanyi(); if (g.ui.lagu) g.ui.lagu('');
+      Sfx.merah(); Sfx.putar();
       g.ui.banner('LAMPU MERAH! DIAM!', 'merah', 1300);
     }
   }
@@ -142,7 +146,10 @@ const Game = (() => {
   // Begitu pemain sudah tenang, posisinya direkam sebagai acuan; gerak lanjutan dihitung dari acuan itu.
   function faseMerah(dt, hidup) {
     const g = G;
-    if (g.turn >= 0.995) g.armT += dt;
+    if (g.turn >= 0.995) {
+      g.armT += dt;
+      if (!g.scanOn) { g.scanOn = true; Sfx.scan(); } // boneka mulai memindai gerakan
+    }
     if (!g.armed && g.armT >= SIAP_MAKS) { g.armed = true; g.merahT = 0; }
     if (g.armed) g.merahT += dt;
     const thrP = THR_POSE[g.kep] || THR_POSE.normal, thrZ = THR_ZONA[g.kep] || THR_ZONA.normal;
@@ -195,7 +202,7 @@ const Game = (() => {
 
   function akhir(sebab) {
     const g = G; g.selesai = true; g.endT = 0; g.sebab = sebab; g.light = 'off';
-    Sfx.stopNyanyi();
+    Sfx.stopNyanyi(); Sfx.stopScan(); if (g.ui.lagu) g.ui.lagu('');
     const adaHidup = g.players.some(p => p.hidup);
     hitungSkor();
     const juara = g.hasil.pemain[0];

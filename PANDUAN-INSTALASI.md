@@ -56,7 +56,12 @@ git push -u origin main
 - Jika model gagal dimuat atau komputer lambat, tekan tombol **Pakai Mode Zona** (muncul di halaman Kenali Pemain): layar dibagi lajur, tiap pemain berdiri di lajurnya.
 - Kepekaan: **Mudah** untuk kelas rendah, **Normal** umum, **Sulit** untuk tantangan.
 
-## E. Aturan tambahan di game
+## E. Suara dan musik
+- Lampu hijau: lagu joget berganti-ganti (Dangdut, Disco Funk, Pesta EDM, Reggae, Pop Anak, Cha-Cha). Semua lagu dibuat lewat kode (original), tanpa file mp3.
+- Lampu merah: lagu berhenti, terdengar suara pemindai boneka.
+- Pemain tereliminasi: efek tembakan. Atur volume perangkat sebelum bermain di kelas.
+
+## E2. Aturan tambahan di game
 - Hijau: pemain harus tetap **bergerak** (jalan di tempat/ayunkan tangan). Diam terlalu lama (±5 detik kumulatif) dianggap gugur.
 - Merah: boneka menoleh dulu; pemain punya waktu sekitar 1,5 detik setelah boneka menghadap untuk berhenti. Setelah itu sensor aktif.
 - Hilang dari kamera >4 detik = gugur.

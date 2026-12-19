@@ -288,6 +288,7 @@
       d.querySelector('.meter i').style.width = Math.round(Math.min(1, p.meter) * 100) + '%';
     });
   }
+  function lagu(t) { const e = $('#hudLagu'); if (e) e.textContent = t ? '🎵 ' + t : ''; }
   function hud(h) {
     $('#hudWaktu').textContent = mmss(h.sisa);
     $('#hudWaktu').classList.toggle('kritis', h.sisa <= 10);
@@ -305,7 +306,7 @@
     S.chipsN = -1;
     Game.mulai({
       kelas: S.kelas, players: S.players, arena: S.arena, durasi: Math.round(S.menit * 60), kepekaan: S.kepekaan,
-      canvas: $('#stage'), ov: $('#ovGame'), ui: { banner, chips, hud, selesai: tampilHasil }
+      canvas: $('#stage'), ov: $('#ovGame'), ui: { banner, chips, hud, lagu, selesai: tampilHasil }
     });
   }
 

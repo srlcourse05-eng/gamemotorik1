@@ -407,6 +407,102 @@ const Scene = (() => {
     });
   }
 
+  // ---------- kepala boneka: bola kepala yang benar-benar berputar (bukan sekadar gepeng) ----------
+  // psi = arah wajah terhadap pemain: 0 = menghadap pemain, PI = membelakangi.
+  function kepala(c, turn, red, t) {
+    const e = turn <= 0 ? 0 : turn >= 1 ? 1 : turn * turn * (3 - 2 * turn); // pelan-cepat-pelan
+    let psi = Math.PI * (1 - e);
+    if (turn > 0.99) psi += Math.sin(t * 1.4) * 0.16; // menyapu kiri-kanan saat memindai
+    const R = 47, RY = 52, TAUU = TAU;
+    const X = a => R * Math.sin(a), CV = a => Math.cos(a);
+    const hairG = c.createLinearGradient(-R, -RY, R, RY);
+    hairG.addColorStop(0, '#2e1d18'); hairG.addColorStop(0.5, '#4d3027'); hairG.addColorStop(1, '#1d110e');
+    const skin = '#ffe0cb', skinD = '#e8bda3';
+    c.save(); c.rotate(Math.sin(e * Math.PI) * 0.06);
+
+    // kucir (di belakang kepala bila menjauh dari pemain)
+    const kucir = (sg, depan) => {
+      const A = psi + sg * Math.PI / 2, d = CV(A);
+      if ((d > 0.02) !== depan) return;
+      const x = 1.15 * X(A), wid = 14 + 5 * Math.abs(d);
+      c.fillStyle = hairG; c.beginPath(); c.ellipse(x, RY * 0.85, wid, 46, sg * 0.08, 0, TAUU); c.fill();
+      c.fillStyle = '#d6203f'; c.beginPath(); c.ellipse(x, RY * 0.28, wid * 0.9, 9, 0, 0, TAUU); c.fill();
+    };
+    kucir(-1, false); kucir(1, false);
+
+    // rambut dasar (seluruh bola kepala)
+    c.fillStyle = hairG; c.beginPath(); c.ellipse(0, 0, R + 2, RY + 4, 0, 0, TAUU); c.fill();
+
+    // telinga
+    [-1, 1].forEach(sg => {
+      const A = psi + sg * Math.PI / 2, k = CV(A);
+      if (k < -0.3) return;
+      c.fillStyle = skinD; c.beginPath(); c.ellipse(X(A), RY * 0.14, 4 + 5 * Math.max(0, k), 9, 0, 0, TAUU); c.fill();
+    });
+
+    // wajah & rambut poni, dipotong mengikuti bentuk kepala
+    c.save(); c.beginPath(); c.ellipse(0, 0, R, RY, 0, 0, TAUU); c.clip();
+    const a1 = Math.max(psi - 0.95, -Math.PI / 2), a2 = Math.min(psi + 0.95, Math.PI / 2);
+    if (a2 - a1 > 0.02) {
+      const xa = X(a1), xb = X(a2);
+      const sg2 = c.createLinearGradient(xa, 0, xb, 0);
+      sg2.addColorStop(0, skinD); sg2.addColorStop(0.25, skin); sg2.addColorStop(0.75, skin); sg2.addColorStop(1, skinD);
+      c.fillStyle = sg2; c.beginPath(); c.ellipse((xa + xb) / 2, RY * 0.1, (xb - xa) / 2, RY * 0.93, 0, 0, TAUU); c.fill();
+    }
+    [-1, 1].forEach(sg => { // pipi
+      const A = psi + sg * 0.78, k = CV(A);
+      if (k > 0.2) { c.fillStyle = 'rgba(255,110,140,.4)'; c.beginPath(); c.ellipse(X(A), RY * 0.44, 8 * k + 1, 5.5, 0, 0, TAUU); c.fill(); }
+    });
+    { // mulut
+      const k = CV(psi);
+      if (k > 0.25) {
+        const x = X(psi), y = RY * 0.56, w = 11 * k + 1;
+        if (red) { c.strokeStyle = '#8a1f33'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - w, y + 3); c.quadraticCurveTo(x, y - 4, x + w, y + 3); c.stroke(); }
+        else { c.fillStyle = '#b3243f'; c.beginPath(); c.ellipse(x, y, w, 6.5, 0, 0, Math.PI); c.fill(); }
+      }
+    }
+    [-1, 1].forEach(sg => { // mata
+      const A = psi + sg * 0.40, k = CV(A);
+      if (k < 0.12) return;
+      const x = X(A), y = RY * 0.14, rx = Math.max(2, 10.5 * Math.pow(k, 0.75)), ry = 13.5;
+      c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAUU); c.fill();
+      c.save();
+      if (red) { c.shadowColor = '#ff1a1a'; c.shadowBlur = 24; }
+      c.fillStyle = red ? '#ff2b2b' : '#3b2416'; c.beginPath(); c.ellipse(x, y + 1, rx * 0.68, ry * 0.74, 0, 0, TAUU); c.fill();
+      c.restore();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x - rx * 0.25, y - ry * 0.3, 2.6 * Math.max(0.5, k), 0, TAUU); c.fill();
+      c.strokeStyle = '#2a1a12'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(x, y, rx, ry, 0, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+      const by = y - ry - 5, xin = x - sg * rx * 0.9, xout = x + sg * rx * 0.9;
+      c.lineWidth = 3; c.beginPath(); c.moveTo(xin, by + (red ? 4 : 0)); c.lineTo(xout, by - (red ? 5 : 1)); c.stroke();
+    });
+    { // poni mengikuti arah wajah
+      const pts = [];
+      for (let u = -1.2; u <= 1.2001; u += 0.1) {
+        const A = psi + u;
+        if (CV(A) > 0.02) pts.push([X(A), -RY * 0.42 + RY * 0.22 * Math.cos(u * 1.3)]);
+      }
+      if (pts.length > 1) {
+        c.fillStyle = hairG; c.beginPath(); c.moveTo(pts[0][0], -RY - 6);
+        pts.forEach(p => c.lineTo(p[0], p[1]));
+        c.lineTo(pts[pts.length - 1][0], -RY - 6); c.closePath(); c.fill();
+      }
+    }
+    c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 4; // kilau rambut
+    c.beginPath(); c.ellipse(-R * 0.25, -RY * 0.55, R * 0.55, RY * 0.3, -0.2, Math.PI * 1.1, Math.PI * 1.8); c.stroke();
+    c.restore();
+
+    { // hidung (menonjol di luar siluet saat wajah menyamping)
+      const k = CV(psi);
+      if (k > -0.2) {
+        const x = (R + 5) * Math.sin(psi), y = RY * 0.3;
+        c.fillStyle = skinD; c.beginPath(); c.ellipse(x, y + 2, 4 + 2 * Math.abs(Math.sin(psi)), 5, 0, 0, TAUU); c.fill();
+        c.fillStyle = skin; c.beginPath(); c.ellipse(x - 0.5, y, 3 + 1.5 * Math.abs(Math.sin(psi)), 4, 0, 0, TAUU); c.fill();
+      }
+    }
+    kucir(-1, true); kucir(1, true);
+    c.restore();
+  }
+
   // ---------- boneka raksasa ----------
   function boneka(c, x, y, s, turn, light, t) {
     const red = light === 'red';
@@ -461,48 +557,8 @@ const Scene = (() => {
     // leher
     c.fillStyle = '#e8c2a8'; c.fillRect(-11, -270, 22, 28);
 
-    const hy = -312;
-    // kucir (di belakang kepala)
-    [-1, 1].forEach(d => {
-      const px = d * 58 * cs, pw = 0.7 + 0.3 * Math.abs(Math.sin(th));
-      c.fillStyle = hair; c.beginPath(); c.ellipse(px, hy + 52, 20 * pw, 46, d * 0.1, 0, TAU); c.fill();
-      c.fillStyle = '#d6203f'; c.beginPath(); c.ellipse(px, hy + 12, 14 * pw, 9, 0, 0, TAU); c.fill();
-    });
-
-    // kepala (berputar)
-    c.save(); c.translate(0, hy);
-    const kulit = grad(c, -50, 0, 50, 0, [[0, '#efcab2'], [.5, '#ffe3d0'], [1, '#efcab2']]);
-    c.fillStyle = kulit; c.beginPath(); c.ellipse(0, 6, 46 * sx, 50, 0, 0, TAU); c.fill();
-    if (!depan) {
-      c.fillStyle = hair; c.beginPath(); c.ellipse(0, 0, 50 * sx, 58, 0, 0, TAU); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 3;
-      c.beginPath(); c.ellipse(-8 * sx, -16, 22 * sx, 28, -0.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
-    } else {
-      c.fillStyle = hair; c.beginPath(); c.ellipse(0, -2, 51 * sx, 58, 0, 0, TAU); c.fill();
-      c.fillStyle = kulit; c.beginPath(); c.ellipse(0, 10, 43 * sx, 46, 0, 0, TAU); c.fill();
-      c.fillStyle = hair; c.beginPath();
-      c.moveTo(-44 * sx, -6); c.quadraticCurveTo(-24 * sx, -22, 0, -14); c.quadraticCurveTo(24 * sx, -22, 44 * sx, -6);
-      c.lineTo(48 * sx, -40); c.quadraticCurveTo(0, -74, -48 * sx, -40); c.closePath(); c.fill();
-      [-1, 1].forEach(d => {
-        const x0 = d * 18 * sx;
-        c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x0, 10, 11 * sx, 14, 0, 0, TAU); c.fill();
-        c.save();
-        if (red) { c.shadowColor = '#ff1a1a'; c.shadowBlur = 22; }
-        c.fillStyle = red ? '#ff2b2b' : '#3b2416'; c.beginPath(); c.ellipse(x0, 11, 7 * sx, 10, 0, 0, TAU); c.fill();
-        c.restore();
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x0 - 2 * sx, 6, 2.8, 0, TAU); c.fill();
-        c.strokeStyle = '#2a1a12'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x0 - 11 * sx, -1); c.quadraticCurveTo(x0, -5, x0 + 11 * sx, -1); c.stroke();
-        c.lineWidth = 3; c.beginPath();
-        c.moveTo(x0 - d * 10 * sx, red ? -9 : -13); c.lineTo(x0 + d * 10 * sx, red ? -18 : -14); c.stroke();
-        c.fillStyle = 'rgba(255,110,140,.45)'; c.beginPath(); c.ellipse(d * 28 * sx, 28, 9 * sx, 6, 0, 0, TAU); c.fill();
-      });
-      c.strokeStyle = '#c99a82'; c.lineWidth = 2; c.beginPath(); c.moveTo(-3 * sx, 24); c.quadraticCurveTo(0, 28, 3 * sx, 24); c.stroke();
-      if (red) {
-        c.strokeStyle = '#8a1f33'; c.lineWidth = 3; c.beginPath(); c.moveTo(-8 * sx, 43); c.quadraticCurveTo(0, 35, 8 * sx, 43); c.stroke();
-      } else {
-        c.fillStyle = '#b3243f'; c.beginPath(); c.ellipse(0, 38, 8 * sx, 6, 0, 0, Math.PI); c.fill();
-      }
-    }
+    c.save(); c.translate(0, -312);
+    kepala(c, turn, red, t);
     c.restore();
     c.restore();
   }

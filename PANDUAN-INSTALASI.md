@@ -74,5 +74,5 @@ git push -u origin main
 
 ## G. Tampilan layar
 - Di PC, laptop, dan IFP (lebar ≥ 861 px) semua halaman dibuat **muat satu layar tanpa scroll**; ukuran huruf dan tombol mengikuti ukuran layar.
-- Di layar kecil (HP/tablet) halaman tetap bisa di-scroll.
+- Di HP (tegak maupun miring) halaman juga dibuat muat satu layar; untuk pengalaman terbaik pakai HP miring atau tablet
 - Tekan **F11** (atau tombol ⛶ saat bermain) untuk layar penuh.

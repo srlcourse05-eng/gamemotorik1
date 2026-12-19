@@ -9,6 +9,7 @@ const Vision = (() => {
   const MP_JS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP + '/vision_bundle.mjs';
   const MP_WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP + '/wasm';
   const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  const MODEL_FULL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
   const KP = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]; // hidung, bahu, siku, pergelangan, pinggul, lutut, tumit
 
   const V = {
@@ -28,7 +29,7 @@ const Vision = (() => {
       throw new Error('Browser tidak mendukung kamera. Gunakan Chrome/Edge terbaru lewat alamat https.');
     }
     V.stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false
     });
     V.video.srcObject = V.stream;
     await new Promise(res => {
@@ -58,13 +59,14 @@ const Vision = (() => {
       onStatus && onStatus('Memuat pengenal tubuh (pertama kali agak lama)…');
       const mod = await batas(import(MP_JS), 15000);
       const fileset = await batas(mod.FilesetResolver.forVisionTasks(MP_WASM), 15000);
-      const buat = delegate => mod.PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: MODEL, delegate },
-        runningMode: 'VIDEO', numPoses: 6,
-        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+      const buat = (delegate, url) => mod.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: url, delegate },
+        runningMode: 'IMAGE', numPoses: 6,
+        minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3, minTrackingConfidence: 0.3
       });
-      try { V.landmarker = await batas(buat('GPU'), 20000); }
-      catch (e) { V.landmarker = await batas(buat('CPU'), 30000); }
+      // GPU + model "full" (lebih teliti untuk orang kecil/jauh); jika gagal, CPU + model "lite"
+      try { V.landmarker = await batas(buat('GPU', MODEL_FULL), 25000); }
+      catch (e) { V.landmarker = await batas(buat('CPU', MODEL), 30000); }
       V.mode = V.paksa ? 'zona' : 'pose';
     } catch (e) {
       console.warn('Model pose gagal dimuat, memakai Mode Zona:', e);
@@ -92,9 +94,9 @@ const Vision = (() => {
 
   function buatOrang(lm) {
     const a = lm[11], b = lm[12];
-    if (!a || !b || vis(a) < 0.45 || vis(b) < 0.45) return null;
+    if (!a || !b || vis(a) < 0.4 || vis(b) < 0.4) return null;
     const sw = Math.hypot(a.x - b.x, a.y - b.y);
-    if (sw < 0.04) return null;
+    if (sw < 0.03) return null;
     const sx = (a.x + b.x) / 2, sy = (a.y + b.y) / 2;
     const hipOk = vis(lm[23]) > 0.4 && vis(lm[24]) > 0.4;
     const hx = hipOk ? (lm[23].x + lm[24].x) / 2 : sx, hy = hipOk ? (lm[23].y + lm[24].y) / 2 : sy + sw * 1.3;
@@ -105,14 +107,52 @@ const Vision = (() => {
     });
     minx = Math.max(0, minx); miny = Math.max(0, miny); maxx = Math.min(1, maxx); maxy = Math.min(1, maxy);
     const nose = lm[0];
+    let skorVis = 0; lm.forEach(p => { skorVis += vis(p); });
     return {
-      cx: sx, cy: (sy + hy) / 2,
+      skorVis, cx: sx, cy: (sy + hy) / 2,
       box: { x: minx, y: miny, w: Math.max(0.02, maxx - minx), h: Math.max(0.02, maxy - miny) },
       kp: KP.map(i => ({ x: lm[i].x, y: lm[i].y, v: vis(lm[i]) })),
       scale: Math.max(torso, sw * 0.9), ratio: torso / sw, sw,
       wajah: vis(nose) > 0.5, nose: { x: nose.x, y: nose.y },
       color: warnaTorso(a, b, hipOk ? lm[23] : null, hipOk ? lm[24] : null, sw)
     };
+  }
+
+  // ---------- deteksi pose dengan "petak" ----------
+  // Model hanya melihat gambar ±256 px. Bila 3+ orang berjajar di bingkai lebar, orang di tepi jadi sangat kecil
+  // dan sulit dikenali. Solusi: bingkai dipotong jadi 2–3 petak persegi (tinggi penuh) yang diperbesar, lalu hasilnya digabung.
+  const tc = document.createElement('canvas'); tc.width = tc.height = 384;
+  const tx = tc.getContext('2d');
+  function buatPetak(vw, vh, n) {
+    const jml = n <= 2 ? 1 : n <= 4 ? 2 : 3, s = Math.min(vh, vw);
+    if (jml === 1 || vw <= s * 1.05) return [{ full: true }];
+    const out = [];
+    for (let i = 0; i < jml; i++) out.push({ x: Math.round((vw - s) * i / (jml - 1)), y: 0, w: s, h: s });
+    return out;
+  }
+  function gabung(daftar) {
+    daftar.sort((a, b) => b.skorVis - a.skorVis);
+    const out = [];
+    daftar.forEach(o => {
+      if (out.every(k => Math.hypot(k.cx - o.cx, k.cy - o.cy) > Math.max(k.sw, o.sw) * 1.0)) out.push(o);
+    });
+    return out;
+  }
+  function deteksiPose(n) {
+    const v = V.video, vw = v.videoWidth, vh = v.videoHeight, semua = [];
+    buatPetak(vw, vh, n).forEach(tl => {
+      let src = v;
+      if (!tl.full) { tx.drawImage(v, tl.x, tl.y, tl.w, tl.h, 0, 0, 384, 384); src = tc; }
+      let res = null;
+      try { res = V.landmarker.detect(src); } catch (e) { res = null; }
+      ((res && res.landmarks) || []).forEach(lm => {
+        const k = tl.full ? lm : lm.map(p => ({ x: (tl.x + p.x * tl.w) / vw, y: (tl.y + p.y * tl.h) / vh, z: p.z, visibility: p.visibility }));
+        const o = buatOrang(k); if (o) semua.push(o);
+      });
+    });
+    const hasil = gabung(semua);
+    hasil.sort((a, b) => b.cx - a.cx); // kiri→kanan sesuai tampilan cermin
+    return hasil;
   }
 
   function deteksiZona(n) {
@@ -156,11 +196,8 @@ const Vision = (() => {
     imgData = wx.getImageData(0, 0, 320, 240);
     let hasil;
     if (V.mode === 'pose' && V.landmarker) {
-      let res = null;
-      try { res = V.landmarker.detectForVideo(v, performance.now()); } catch (e) { res = null; }
-      hasil = ((res && res.landmarks) || []).map(buatOrang).filter(Boolean);
-      hasil.sort((a, b) => b.cx - a.cx);
-      V.interval = Math.max(70, Math.min(260, (performance.now() - now) * 1.4)); // menyesuaikan kecepatan komputer
+      hasil = deteksiPose(nZona || 2);
+      V.interval = Math.max(70, Math.min(420, (performance.now() - now) * 1.4)); // menyesuaikan kecepatan komputer
     } else {
       hasil = deteksiZona(nZona || 2);
       V.interval = 60;

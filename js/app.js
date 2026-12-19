@@ -129,7 +129,7 @@
       let t;
       if (Vision.mode === 'zona') t = 'Berdiri di lajur masing-masing, lalu tekan "Kunci Identitas".';
       else if (orang.length === 0) t = 'Belum ada pemain terlihat. Mundur sedikit supaya kepala sampai pinggang masuk kamera.';
-      else t = 'Terdeteksi ' + orang.length + ' dari ' + S.jumlah + ' pemain' + (orang.length === S.jumlah ? ' ✔ Siap dikunci!' : '.');
+      else t = 'Terdeteksi ' + orang.length + ' dari ' + S.jumlah + ' pemain' + (orang.length === S.jumlah ? ' ✔ Siap dikunci!' : '. Beri jarak antar pemain dan mundur sedikit sampai semua terlihat dari kepala sampai pinggang.');
       if (t !== lastTxt) { lastTxt = t; setStatus(t); }
     };
     loop();

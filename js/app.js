@@ -311,13 +311,15 @@
   }
 
   $('#btnSuara').addEventListener('click', () => { $('#btnSuara').textContent = Sfx.toggleMute() ? '🔇' : '🔊'; });
-  $('#btnFull').addEventListener('click', () => {
+  function layarPenuh() {
     const d = document, el = d.documentElement;
     if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
     const f = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!f) { toast('Browser ini tidak mendukung layar penuh.'); return; }
+    if (!f) { toast('Browser ini tidak mendukung layar penuh. Di iPhone: Bagikan → Tambah ke Layar Utama.', 4500); return; }
     Promise.resolve(f.call(el)).catch(() => toast('Layar penuh tidak bisa dibuka.'));
-  });
+  }
+  $('#btnFull').addEventListener('click', layarPenuh);
+  $('#btnFullGlobal').addEventListener('click', layarPenuh);
   $('#btnKeArena').addEventListener('click', () => {
     konfirmasi('Kembali ke pilih arena? Permainan yang sedang berjalan akan diulang dari awal.', () => { Game.berhenti(); tampil('s-arena'); });
   });
@@ -391,9 +393,14 @@
   $('#btnPilihArena').addEventListener('click', () => tampil('s-arena'));
   $('#btnHasilKeluar').addEventListener('click', keluarSemua);
 
-  document.addEventListener('fullscreenchange', () => {
-    $('#btnFull').firstChild.textContent = document.fullscreenElement ? '🗗 ' : '⛶ ';
-  });
+  function ikonFull() {
+    const aktif = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    $('#btnFull').firstChild.textContent = aktif ? '🗗 ' : '⛶ ';
+    $('#btnFullGlobal').textContent = aktif ? '🗗' : '⛶';
+    $('#btnFullGlobal').title = aktif ? 'Keluar dari layar penuh' : 'Layar penuh';
+  }
+  document.addEventListener('fullscreenchange', ikonFull);
+  document.addEventListener('webkitfullscreenchange', ikonFull);
 
   // ================= mulai =================
   async function init() {

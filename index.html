@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lampu Merah Lampu Hijau — Game Kamera Seru untuk Anak SD</title>
+<meta name="description" content="Game Lampu Merah Lampu Hijau memakai kamera: gerak saat lampu hijau, diam saat lampu merah. Dibuat oleh AHMAD SHOLEH S.Pd.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-layar="s-masuk">
+
+<!-- Video sumber (tersembunyi) untuk analisis kamera -->
+<video id="vidSumber" muted playsinline autoplay></video>
+
+<main id="app">
+
+  <!-- ===== 1. MASUK ===== -->
+  <section id="s-masuk" class="screen aktif">
+    <canvas id="heroCanvas" width="1280" height="720" aria-hidden="true"></canvas>
+    <div class="hero-overlay"></div>
+    <div class="masuk-wrap">
+      <div class="lampu-judul" aria-hidden="true"><span class="dot merah"></span><span class="dot hijau"></span></div>
+      <h1 class="judul"><span class="merah-txt">Lampu Merah</span><span class="hijau-txt">Lampu Hijau</span></h1>
+      <p class="sub">Gerak saat hijau, DIAM saat merah! Awas, boneka raksasa sedang mengawasimu 👀</p>
+
+      <form id="formMasuk" class="kartu masuk-kartu" autocomplete="off">
+        <label for="inKelas">Nama Regu / Kelas</label>
+        <input id="inKelas" maxlength="24" placeholder="Contoh: Kelas 5 Garuda" required>
+        <label for="inJumlah">Jumlah Pemain (2–6)</label>
+        <select id="inJumlah">
+          <option value="2">2 pemain</option><option value="3">3 pemain</option><option value="4">4 pemain</option>
+          <option value="5">5 pemain</option><option value="6">6 pemain</option>
+        </select>
+        <button class="btn btn-hijau btn-besar" type="submit">▶ MASUK</button>
+        <small>📷 Kamera dipakai untuk mengenali pemain. Gambar tidak dikirim ke internet.</small>
+      </form>
+
+      <details class="cara kartu">
+        <summary>Cara Bermain</summary>
+        <ol>
+          <li>Masuk, lalu berdiri di depan kamera sampai semua pemain terlihat.</li>
+          <li>Pilih arena dan atur waktu permainan.</li>
+          <li>🟢 <b>Lampu hijau</b>: boneka menghadap tembok — ayo bergerak!</li>
+          <li>🔴 <b>Lampu merah</b>: boneka menoleh — DIAM! Yang bergerak tereliminasi.</li>
+          <li>Pemenang adalah pemain terakhir yang bertahan.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== 2. KENALI PEMAIN ===== -->
+  <section id="s-id" class="screen">
+    <header class="bar">
+      <button class="btn btn-kecil" id="btnIdKeluar" type="button">⟵ Keluar</button>
+      <h2>Kenali Pemain</h2>
+      <span id="idModel" class="pil">⏳ Menyiapkan…</span>
+    </header>
+    <div class="id-grid">
+      <div class="kam-box">
+        <div class="kam-wrap" id="kamWrapId">
+          <video id="vidId" muted playsinline></video>
+          <canvas id="ovId"></canvas>
+          <div id="hitungId" class="hitung"></div>
+        </div>
+        <p id="statusId" class="status">Meminta izin kamera…</p>
+        <div class="aksi">
+          <button id="btnCobaKamera" class="btn btn-kuning" type="button" hidden>📷 Coba Lagi</button>
+          <button id="btnKunci" class="btn btn-hijau" type="button" disabled>🔒 Kunci Identitas</button>
+          <button id="btnUlang" class="btn" type="button" hidden>🔄 Pindai Ulang</button>
+          <button id="btnLanjutArena" class="btn btn-kuning" type="button" disabled>Pilih Arena ➜</button>
+        </div>
+      </div>
+      <div class="slot-list" id="slotList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 3. PILIH ARENA ===== -->
+  <section id="s-arena" class="screen">
+    <header class="bar">
+      <button class="btn btn-kecil" id="btnArenaKembali" type="button">⟵ Pemain</button>
+      <h2>Pilih Arena</h2>
+      <span></span>
+    </header>
+    <div class="arena-wrap">
+      <div id="arenaGrid" class="arena-grid"></div>
+      <div class="kartu atur">
+        <h3>⚙️ Pengaturan</h3>
+        <label for="inMenit">Waktu permainan (menit)</label>
+        <input id="inMenit" type="number" min="1" max="10" step="0.5" value="5">
+        <fieldset>
+          <legend>Kepekaan sensor gerak (saat lampu merah)</legend>
+          <label class="radio"><input type="radio" name="kep" value="mudah"> 🙂 Mudah</label>
+          <label class="radio"><input type="radio" name="kep" value="normal" checked> 😃 Normal</label>
+          <label class="radio"><input type="radio" name="kep" value="sulit"> 😈 Sulit</label>
+        </fieldset>
+        <button id="btnMulai" class="btn btn-hijau btn-besar" type="button">▶ MULAI PERMAINAN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 4. PERMAINAN ===== -->
+  <section id="s-game" class="screen">
+    <div class="stage"><canvas id="stage" width="1280" height="720"></canvas></div>
+
+    <div class="hud hud-kiri">
+      <div class="arena-nama" id="hudArena"></div>
+      <div class="sisa" id="hudSisa"></div>
+      <button id="btnSuara" class="ikon" type="button" title="Suara">🔊</button>
+    </div>
+    <div class="hud hud-tengah">
+      <div id="hudLampu" class="lampu-badge">BERSIAP</div>
+      <div id="hudWaktu" class="waktu">05:00</div>
+    </div>
+    <div class="hud hud-kanan">
+      <button id="btnKeArena" class="btn-hud" type="button" title="Kembali ke pilih arena">🏟️ <span>Arena</span></button>
+      <button id="btnFull" class="btn-hud" type="button" title="Layar penuh">⛶ <span>Layar Penuh</span></button>
+      <button id="btnKeluarGame" class="btn-hud merah" type="button" title="Keluar (progres direset)">🚪 <span>Keluar</span></button>
+    </div>
+
+    <div id="chips" class="chips"></div>
+    <div id="banner" class="banner"></div>
+
+    <div class="pip" id="pip">
+      <video id="vidGame" muted playsinline></video>
+      <canvas id="ovGame"></canvas>
+      <span class="pip-label">KAMERAMU</span>
+    </div>
+  </section>
+
+  <!-- ===== 5. PERINGKAT ===== -->
+  <section id="s-hasil" class="screen">
+    <div class="hasil-wrap">
+      <h2 class="hasil-judul">🏆 Peringkat</h2>
+      <p id="hasilInfo" class="hasil-info"></p>
+      <div id="podium" class="podium"></div>
+      <ol id="rankList" class="rank-list"></ol>
+      <div class="aksi">
+        <button id="btnMainLagi" class="btn btn-hijau" type="button">🔁 Main Lagi</button>
+        <button id="btnPilihArena" class="btn btn-kuning" type="button">🏟️ Pilih Arena</button>
+        <button id="btnHasilKeluar" class="btn btn-merah" type="button">🚪 Keluar</button>
+      </div>
+      <p id="simpanInfo" class="status"></p>
+      <div class="kartu juara">
+        <h3>🥇 Papan Juara</h3>
+        <ol id="papanJuara"><li class="kosong">Memuat…</li></ol>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer id="footer">Dibuat oleh&nbsp;<strong>AHMAD SHOLEH S.Pd.</strong></footer>
+
+<div id="toast" class="toast" role="status"></div>
+<div id="modal" class="modal" hidden>
+  <div class="modal-kotak">
+    <p id="modalTeks"></p>
+    <div class="aksi">
+      <button id="modalYa" class="btn btn-merah" type="button">Ya</button>
+      <button id="modalTidak" class="btn" type="button">Batal</button>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="position:fixed;top:40%;width:100%;text-align:center;font-size:1.4rem">Aktifkan JavaScript untuk bermain.</p></noscript>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/vision.js"></script>
+<script src="js/game.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

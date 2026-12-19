@@ -12,7 +12,7 @@ const Vision = (() => {
   const KP = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]; // hidung, bahu, siku, pergelangan, pinggul, lutut, tumit
 
   const V = {
-    mode: 'pose', landmarker: null, stream: null, terakhir: null, fid: 0,
+    mode: 'pose', paksa: false, landmarker: null, stream: null, terakhir: null, fid: 0,
     video: document.getElementById('vidSumber')
   };
   const wc = document.createElement('canvas'); wc.width = 320; wc.height = 240;
@@ -56,16 +56,16 @@ const Vision = (() => {
     const batas = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('waktu habis')), ms))]);
     try {
       onStatus && onStatus('Memuat pengenal tubuh (pertama kali agak lama)…');
-      const mod = await batas(import(MP_JS), 25000);
-      const fileset = await batas(mod.FilesetResolver.forVisionTasks(MP_WASM), 25000);
+      const mod = await batas(import(MP_JS), 15000);
+      const fileset = await batas(mod.FilesetResolver.forVisionTasks(MP_WASM), 15000);
       const buat = delegate => mod.PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: MODEL, delegate },
         runningMode: 'VIDEO', numPoses: 6,
         minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
       });
-      try { V.landmarker = await batas(buat('GPU'), 40000); }
-      catch (e) { V.landmarker = await batas(buat('CPU'), 40000); }
-      V.mode = 'pose';
+      try { V.landmarker = await batas(buat('GPU'), 20000); }
+      catch (e) { V.landmarker = await batas(buat('CPU'), 30000); }
+      V.mode = V.paksa ? 'zona' : 'pose';
     } catch (e) {
       console.warn('Model pose gagal dimuat, memakai Mode Zona:', e);
       V.landmarker = null; V.mode = 'zona';

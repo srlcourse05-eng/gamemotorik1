@@ -85,10 +85,19 @@
     Vision.tampilkanDi($('#vidId')); setAspek();
     if (!S.modelSiap) {
       $('#idModel').textContent = '⏳ Memuat…';
+      const t0 = performance.now();
+      const tm = setInterval(() => {
+        const d = Math.round((performance.now() - t0) / 1000);
+        setStatus('Memuat pengenal tubuh… ' + d + ' detik. Jika terlalu lama, tekan "Pakai Mode Zona".');
+        if (d >= 6) $('#btnZona').hidden = false;
+      }, 1000);
       await Vision.muatModel(m => setStatus(m));
+      clearInterval(tm);
+      if (Vision.paksa) return; // pemain sudah memilih Mode Zona sendiri
       S.modelSiap = true;
       if (token !== S.token) return;
     }
+    $('#btnZona').hidden = Vision.mode !== 'pose' ? true : false;
     $('#idModel').textContent = Vision.mode === 'pose' ? '🧠 Mode Pintar' : '🟦 Mode Zona';
     if (Vision.mode === 'zona') toast('Mode Zona aktif: tiap pemain berdiri di lajurnya masing-masing.', 4500);
     $('#btnKunci').disabled = false;
@@ -152,50 +161,73 @@
   }
 
   async function kunci() {
-    if (S.kunciBusy || !S.modelSiap) return;
+    if (S.kunciBusy) return;
+    if (!S.modelSiap) { toast('Sebentar, kamera masih disiapkan. Atau tekan "Pakai Mode Zona".', 3500); return; }
     const pose = Vision.mode === 'pose';
-    let orang = Vision.deteksi(S.jumlah);
-    if (pose) {
-      if (orang.length < APP.minPemain) { toast('Minimal ' + APP.minPemain + ' pemain harus terlihat kamera.'); return; }
-      if (orang.length > S.jumlah) { toast('Terdeteksi ' + orang.length + ' orang, padahal pemain ' + S.jumlah + '. Yang bukan pemain harap menjauh.', 4200); return; }
-      const tanpaWajah = orang.findIndex(o => !o.wajah);
-      if (tanpaWajah >= 0) { toast('Wajah pemain #' + (tanpaWajah + 1) + ' belum terlihat. Hadapkan wajah ke kamera.', 4200); return; }
-    }
-    const n = pose ? orang.length : S.jumlah;
     S.kunciBusy = true; $('#btnKunci').disabled = true;
     const hc = $('#hitungId');
-    for (let c = 3; c >= 1; c--) { hc.textContent = c; hc.classList.add('tampil'); Sfx.tik(); await sleep(850); }
-    hc.classList.remove('tampil'); hc.textContent = '';
+    let berhasil = false;
+    try {
+      let awal = Vision.deteksi(S.jumlah);
+      if (pose && awal.length < APP.minPemain) {
+        setStatus('⚠️ Baru ' + awal.length + ' pemain terlihat. Minimal ' + APP.minPemain + ' pemain harus terlihat (kepala sampai pinggang).', 'err'); return;
+      }
+      for (let c = 3; c >= 1; c--) { hc.textContent = c; hc.classList.add('tampil'); Sfx.tik(); await sleep(800); }
+      hc.classList.remove('tampil'); hc.textContent = '';
 
-    const samp = []; let lastFid = -1; const t0 = performance.now();
-    while (samp.length < 8 && performance.now() - t0 < 5000) {
-      await sleep(60);
-      const o = Vision.deteksi(S.jumlah);
-      if (!o.length || o[0].fid === lastFid) continue;
-      lastFid = o[0].fid;
-      if (pose && o.length !== n) continue;
-      samp.push(o);
+      // kumpulkan beberapa bingkai, lalu pakai jumlah orang yang paling sering muncul
+      const frames = []; let lastFid = -1; const t0 = performance.now();
+      while (frames.length < 10 && performance.now() - t0 < 8000) {
+        await sleep(50);
+        const o = Vision.deteksi(S.jumlah);
+        if (!o.length || o[0].fid === lastFid) continue;
+        lastFid = o[0].fid; frames.push(o);
+      }
+      let n = S.jumlah, samp = frames;
+      if (pose) {
+        const hit = {}; frames.forEach(f => { hit[f.length] = (hit[f.length] || 0) + 1; });
+        n = +Object.keys(hit).sort((x, y) => hit[y] - hit[x])[0] || 0;
+        samp = frames.filter(f => f.length === n);
+        if (n > S.jumlah) { setStatus('⚠️ Terdeteksi ' + n + ' orang padahal pemain ' + S.jumlah + '. Yang bukan pemain harap menjauh dari kamera.', 'err'); return; }
+        if (n < APP.minPemain) { setStatus('⚠️ Pemain belum terlihat jelas. Mundur sedikit dan pastikan ruangan terang.', 'err'); return; }
+      }
+      if (samp.length < 3) {
+        setStatus('⚠️ Deteksi belum stabil (' + samp.length + ' bingkai). Komputer mungkin lambat: coba lagi, atau tekan "Pakai Mode Zona".', 'err');
+        $('#btnZona').hidden = false; return;
+      }
+      const lastSamp = samp[samp.length - 1], pemain = [];
+      for (let i = 0; i < n; i++) {
+        let r = 0, g = 0, b = 0, ra = 0, cx = 0, cy = 0;
+        samp.forEach(sm => { const o = sm[i]; r += o.color[0]; g += o.color[1]; b += o.color[2]; ra += o.ratio; cx += o.cx; cy += o.cy; });
+        const k = samp.length;
+        pemain.push({
+          slot: i, nama: 'Pemain ' + (i + 1), warna: WARNA[i % 6], thumb: Vision.potongKepala(lastSamp[i]),
+          sig: { color: [r / k, g / k, b / k], ratio: ra / k }, pos: { x: cx / k, y: cy / k }
+        });
+      }
+      S.players = pemain; S.jumlah = n; berhasil = true;
+      renderSlot();
+      $('#btnKunci').hidden = true; $('#btnUlang').hidden = false; $('#btnLanjutArena').disabled = false;
+      setStatus('✅ ' + n + ' pemain terkunci! Tekan "Pilih Arena ➜" untuk lanjut.', 'ok');
+      toast('✅ ' + n + ' pemain terkunci. Lanjut pilih arena!', 3500);
+      try { Sfx.mulai(0); } catch (e) { /* abaikan */ }
+    } catch (e) {
+      console.error(e); setStatus('⚠️ Terjadi masalah saat mengunci: ' + e.message + '. Coba lagi.', 'err');
+    } finally {
+      hc.classList.remove('tampil'); hc.textContent = '';
+      S.kunciBusy = false;
+      if (!berhasil) $('#btnKunci').disabled = false;
     }
-    if (samp.length < 5) {
-      toast('Pemindaian terganggu. Semua pemain harus diam dan terlihat jelas, lalu coba lagi.', 4500);
-      S.kunciBusy = false; $('#btnKunci').disabled = false; return;
-    }
-    const lastSamp = samp[samp.length - 1], pemain = [];
-    for (let i = 0; i < n; i++) {
-      let r = 0, g = 0, b = 0, ra = 0, cx = 0, cy = 0;
-      samp.forEach(sm => { const o = sm[i]; r += o.color[0]; g += o.color[1]; b += o.color[2]; ra += o.ratio; cx += o.cx; cy += o.cy; });
-      const k = samp.length;
-      pemain.push({
-        slot: i, nama: 'Pemain ' + (i + 1), warna: WARNA[i % 6], thumb: Vision.potongKepala(lastSamp[i]),
-        sig: { color: [r / k, g / k, b / k], ratio: ra / k }, pos: { x: cx / k, y: cy / k }
-      });
-    }
-    S.players = pemain; S.jumlah = n; S.kunciBusy = false;
-    renderSlot();
-    $('#btnKunci').hidden = true; $('#btnUlang').hidden = false; $('#btnLanjutArena').disabled = false;
-    Sfx.mulai(0);
   }
 
+  $('#btnZona').addEventListener('click', () => {
+    Vision.paksa = true; Vision.mode = 'zona'; Vision.terakhir = null;
+    S.modelSiap = true; S.players = []; renderSlot();
+    $('#idModel').textContent = '🟦 Mode Zona'; $('#btnKunci').disabled = false; $('#btnKunci').hidden = false;
+    $('#btnUlang').hidden = true; $('#btnZona').hidden = true;
+    toast('Mode Zona: layar dibagi ' + S.jumlah + ' lajur. Tiap pemain berdiri di lajurnya, lalu tekan Kunci.', 5000);
+    if (!S.scanRaf) mulaiScan();
+  });
   $('#btnKunci').addEventListener('click', kunci);
   $('#btnUlang').addEventListener('click', () => {
     S.players = []; renderSlot();
@@ -295,7 +327,7 @@
   function keluarSemua() {
     S.token++; Game.berhenti(); stopScan();
     if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { /* abaikan */ } }
-    Vision.hentikanKamera(); S.players = []; S.kelas = ''; S.hasil = null;
+    Vision.hentikanKamera(); Vision.paksa = false; if (Vision.landmarker) Vision.mode = 'pose'; S.players = []; S.kelas = ''; S.hasil = null;
     $('#formMasuk').reset(); tampil('s-masuk');
   }
 

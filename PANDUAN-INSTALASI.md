@@ -53,7 +53,7 @@ git push -u origin main
 - Letakkan kamera setinggi dada, mundur 2–3 meter supaya **kepala sampai pinggang** semua pemain terlihat. Ruangan terang, latar tidak ramai.
 - Pemain jangan bertumpuk; beri jarak antar pemain. Hindari baju yang warnanya persis sama bila bisa.
 - Pertama kali, model pengenal tubuh (±6 MB) diunduh dari internet.
-- Jika model gagal dimuat, otomatis pindah ke **Mode Zona** (layar dibagi lajur; tiap pemain berdiri di lajurnya).
+- Jika model gagal dimuat atau komputer lambat, tekan tombol **Pakai Mode Zona** (muncul di halaman Kenali Pemain): layar dibagi lajur, tiap pemain berdiri di lajurnya.
 - Kepekaan: **Mudah** untuk kelas rendah, **Normal** umum, **Sulit** untuk tantangan.
 
 ## E. Aturan tambahan di game

@@ -58,7 +58,7 @@ git push -u origin main
 
 ## E. Aturan tambahan di game
 - Hijau: pemain harus tetap **bergerak** (jalan di tempat/ayunkan tangan). Diam terlalu lama (±5 detik kumulatif) dianggap gugur.
-- Merah: ada jeda ±1,4 detik saat boneka menoleh sebelum sensor aktif.
+- Merah: boneka menoleh dulu; pemain punya waktu sekitar 1,5 detik setelah boneka menghadap untuk berhenti. Setelah itu sensor aktif.
 - Hilang dari kamera >4 detik = gugur.
 - Skor = poin bergerak saat hijau + 2 poin/detik bertahan + bonus menang.
 

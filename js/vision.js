@@ -12,14 +12,14 @@ const Vision = (() => {
   const KP = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]; // hidung, bahu, siku, pergelangan, pinggul, lutut, tumit
 
   const V = {
-    mode: 'pose', paksa: false, landmarker: null, stream: null, terakhir: null, fid: 0,
+    mode: 'pose', paksa: false, interval: 80, landmarker: null, stream: null, terakhir: null, fid: 0,
     video: document.getElementById('vidSumber')
   };
   const wc = document.createElement('canvas'); wc.width = 320; wc.height = 240;
   const wx = wc.getContext('2d', { willReadFrequently: true });
   const zc = document.createElement('canvas'); zc.width = 80; zc.height = 60;
   const zx = zc.getContext('2d', { willReadFrequently: true });
-  let prevGray = null, lastVT = -1, imgData = null;
+  let prevGray = null, lastVT = -1, imgData = null, lastRun = 0;
 
   // ---------- kamera ----------
   V.mulaiKamera = async function () {
@@ -28,7 +28,7 @@ const Vision = (() => {
       throw new Error('Browser tidak mendukung kamera. Gunakan Chrome/Edge terbaru lewat alamat https.');
     }
     V.stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: 'user' }, audio: false
+      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false
     });
     V.video.srcObject = V.stream;
     await new Promise(res => {
@@ -147,8 +147,11 @@ const Vision = (() => {
   V.deteksi = function (nZona) {
     const v = V.video;
     if (!v.videoWidth || v.readyState < 2) return V.terakhir || [];
+    // Batasi laju deteksi supaya animasi tetap mulus (deteksi berat berjalan di thread utama)
+    const now = performance.now();
+    if (V.terakhir && now - lastRun < V.interval) return V.terakhir;
     if (v.currentTime === lastVT && V.terakhir) return V.terakhir;
-    lastVT = v.currentTime;
+    lastVT = v.currentTime; lastRun = now;
     wx.drawImage(v, 0, 0, 320, 240);
     imgData = wx.getImageData(0, 0, 320, 240);
     let hasil;
@@ -157,8 +160,10 @@ const Vision = (() => {
       try { res = V.landmarker.detectForVideo(v, performance.now()); } catch (e) { res = null; }
       hasil = ((res && res.landmarks) || []).map(buatOrang).filter(Boolean);
       hasil.sort((a, b) => b.cx - a.cx);
+      V.interval = Math.max(70, Math.min(260, (performance.now() - now) * 1.4)); // menyesuaikan kecepatan komputer
     } else {
       hasil = deteksiZona(nZona || 2);
+      V.interval = 60;
     }
     V.fid++;
     hasil.forEach(o => { o.fid = V.fid; });
@@ -190,12 +195,12 @@ const Vision = (() => {
       const dc = Math.hypot(pl.sig.color[0] - o.color[0], pl.sig.color[1] - o.color[1], pl.sig.color[2] - o.color[2]) / 441;
       const dr = Math.abs(pl.sig.ratio - o.ratio);
       const dp = Math.hypot(pl.pos.x - o.cx, pl.pos.y - o.cy);
-      pairs.push({ pl, oi, c: dc * 2.2 + dr * 0.5 + dp * 1.6 });
+      pairs.push({ pl, oi, c: dc * 1.0 + dr * 0.3 + dp * 3.0 });
     }));
     pairs.sort((a, b) => a.c - b.c);
     const pakai = new Set();
     pairs.forEach(p => {
-      if (hasil.has(p.pl) || pakai.has(p.oi) || p.c > 1.3) return;
+      if (hasil.has(p.pl) || pakai.has(p.oi) || p.c > 3.5) return;
       hasil.set(p.pl, orang[p.oi]); pakai.add(p.oi);
     });
     return hasil;

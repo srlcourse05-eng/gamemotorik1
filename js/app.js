@@ -110,7 +110,8 @@
     let lastTxt = '';
     const loop = () => {
       S.scanRaf = requestAnimationFrame(loop);
-      sizeCv(cv); x.clearRect(0, 0, cv.width, cv.height);
+      if ((S.frame = (S.frame || 0) + 1) % 30 === 1) sizeCv(cv);
+      x.clearRect(0, 0, cv.width, cv.height);
       if (!S.modelSiap || !Vision.stream) return;
       const orang = Vision.deteksi(S.jumlah);
       const w = cv.width, h = cv.height;

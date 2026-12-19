@@ -4,9 +4,9 @@
 const Game = (() => {
   'use strict';
   // Ambang gerak saat merah (satuan: panjang badan-atas). Makin kecil = makin sulit.
-  const THR_POSE = { mudah: 0.26, normal: 0.17, sulit: 0.11 };
+  const THR_POSE = { mudah: 0.30, normal: 0.20, sulit: 0.14 };
   const THR_ZONA = { mudah: 0.04, normal: 0.025, sulit: 0.014 };
-  const IDLE_MAX = 5, IDLE_WARN = 3, HILANG_MAX = 4, HIT_MIN = 0.18;
+  const IDLE_MAX = 5, IDLE_WARN = 3, HILANG_MAX = 4, HIT_MIN = 0.3, HIT_FRAMES = 3, SIAP_MAKS = 1.6, HILANG_MERAH = 1.6;
 
   let G = null, raf = 0, last = 0;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -21,19 +21,20 @@ const Game = (() => {
 
   function mulai(o) {
     berhenti();
+    o.canvas.width = 960; o.canvas.height = 540; // resolusi internal lebih ringan, tampilan tetap penuh
     G = {
       kelas: o.kelas, arena: o.arena, durasi: o.durasi, kep: o.kepekaan, ui: o.ui,
       ctx: o.canvas.getContext('2d'), ov: o.ov, ovx: o.ov.getContext('2d'),
       players: o.players.map(p => Object.assign({}, p, {
         hidup: true, skor: 0, poinGerak: 0, bertahan: 0, idle: 0, hilang: 0, hitT: 0, sm: null, ref: null,
         meter: 0, peringatan: false, alasan: '', elimAt: null, pos: { x: p.pos.x, y: p.pos.y },
-        lastFid: -1, lastT: 0, ddt: 0.03, dispFrame: 0, kecepatan: 0, bergerak: false,
+        armed: false, hitN: 0, lastFid: -1, lastT: 0, ddt: 0.03, dispFrame: 0, kecepatan: 0, bergerak: false,
         o: null, baru: false, lastBox: null, scaleSm: 0, scaleRef: 0
       })),
       fase: 'hitung', faseT: 0, t: 0, turn: 0, light: 'off', sisa: o.durasi,
       armed: false, armT: 0, merahT: 0, merahDur: 3, durHijau: 5,
       selesai: false, endT: 0, dikirim: false, sebab: '', hudT: 0, cd: 4, lastTik: -1,
-      peta: new Map(), orangAll: [], hasil: null
+      peta: new Map(), orangAll: [], hasil: null, frame: 0
     };
     Sfx.stopNyanyi();
     o.ui.chips(G.players);
@@ -65,7 +66,7 @@ const Game = (() => {
       if (!p.sm) { p.sm = o.kp.map(k => ({ x: k.x, y: k.y, v: k.v })); p.scaleSm = o.scale; }
       const sel = [];
       o.kp.forEach((k, i) => {
-        const s = p.sm[i], nx = s.x * 0.5 + k.x * 0.5, ny = s.y * 0.5 + k.y * 0.5;
+        const s = p.sm[i], nx = s.x * 0.4 + k.x * 0.6, ny = s.y * 0.4 + k.y * 0.6;
         if (k.v > 0.55 && s.v > 0.55) sel.push(Math.hypot(nx - s.x, ny - s.y) / Math.max(0.02, o.scale));
         s.x = nx; s.y = ny; s.v = k.v;
       });
@@ -90,8 +91,8 @@ const Game = (() => {
     if (!p.sm || !p.ref) return 0;
     const sel = [];
     p.sm.forEach((s, i) => {
-      const r = p.ref[i];
-      if (s.v > 0.55 && r.v > 0.55) sel.push(Math.hypot(s.x - r.x, s.y - r.y) / Math.max(0.02, p.scaleRef || p.scaleSm));
+      const r = p.ref[i], min = i >= 9 ? 0.75 : 0.6; // lutut/tumit sering "bergetar": syaratnya lebih ketat
+      if (s.v > min && r.v > min) sel.push(Math.hypot(s.x - r.x, s.y - r.y) / Math.max(0.02, p.scaleRef || p.scaleSm));
     });
     return top3(sel);
   }
@@ -109,7 +110,7 @@ const Game = (() => {
     } else if (f === 'merah') {
       g.light = 'red'; g.armed = false; g.armT = 0;
       g.merahDur = rand(2.6, 4.4) + prog * 1.2;
-      g.players.forEach(p => { p.hitT = 0; p.meter = 0; p.peringatan = false; });
+      g.players.forEach(p => { p.hitT = 0; p.hitN = 0; p.armed = false; p.ref = null; p.meter = 0; p.peringatan = false; });
       Sfx.stopNyanyi(); Sfx.merah(); Sfx.putar();
       g.ui.banner('LAMPU MERAH! DIAM!', 'merah', 1300);
     }
@@ -137,35 +138,38 @@ const Game = (() => {
     });
   }
 
+  // Aturan merah yang adil: pemain diberi waktu berhenti setelah boneka menoleh (maks. SIAP_MAKS detik).
+  // Begitu pemain sudah tenang, posisinya direkam sebagai acuan; gerak lanjutan dihitung dari acuan itu.
   function faseMerah(dt, hidup) {
     const g = G;
-    if (!g.armed) {
-      if (g.turn >= 0.995) {
-        g.armT += dt;
-        if (g.armT >= 0.4) { // kepala sudah menghadap pemain: rekam posisi acuan
-          g.armed = true; g.merahT = 0;
-          hidup.forEach(p => {
-            p.hitT = 0; p.meter = 0;
-            p.ref = p.sm ? p.sm.map(k => ({ x: k.x, y: k.y, v: k.v })) : null;
-            p.scaleRef = p.scaleSm;
-          });
-        }
-      }
-      return;
-    }
-    g.merahT += dt;
+    if (g.turn >= 0.995) g.armT += dt;
+    if (!g.armed && g.armT >= SIAP_MAKS) { g.armed = true; g.merahT = 0; }
+    if (g.armed) g.merahT += dt;
     const thrP = THR_POSE[g.kep] || THR_POSE.normal, thrZ = THR_ZONA[g.kep] || THR_ZONA.normal;
     hidup.forEach(p => {
-      if (!p.hidup || !p.o) return;
+      if (!p.hidup) return;
+      // belum dinilai: tunggu pemain tenang (atau waktu siap habis)
+      if (!p.armed) {
+        if (g.armT >= 0.35 && p.o && (!p.bergerak || g.armT >= SIAP_MAKS)) {
+          p.armed = true; p.hitT = 0; p.hitN = 0; p.meter = 0;
+          p.ref = p.sm ? p.sm.map(k => ({ x: k.x, y: k.y, v: k.v })) : null; p.scaleRef = p.scaleSm;
+        }
+        return;
+      }
+      if (!p.o) { // tidak terdeteksi saat merah: lama menghilang dianggap bergerak/keluar
+        if (p.hilang > HILANG_MERAH) gugur(p, 'Keluar dari kamera');
+        return;
+      }
       if (p.baru) {
         const m = p.o.zona ? p.o.motionFrame : gerakMerah(p);
         const thr = p.o.zona ? thrZ : thrP;
         p.meter = clamp(m / thr, 0, 1.3);
-        if (m > thr) p.hitT += p.ddt; else p.hitT = Math.max(0, p.hitT - p.ddt * 2);
+        if (m > thr) { p.hitT += p.ddt; p.hitN++; } else { p.hitT = Math.max(0, p.hitT - p.ddt * 0.5); p.hitN = Math.max(0, p.hitN - 1); }
       }
-      if (p.hitT >= HIT_MIN) gugur(p, 'Bergerak saat merah');
+      // harus melewati ambang secara berturut-turut (bukan 1 bingkai noise) dan cukup lama
+      if (p.hitN >= HIT_FRAMES && p.hitT >= HIT_MIN) gugur(p, 'Bergerak saat merah');
     });
-    if (g.merahT >= g.merahDur && !g.selesai) ganti('hijau');
+    if (g.armed && g.merahT >= g.merahDur && !g.selesai) ganti('hijau');
   }
 
   function hitungSkor() {
@@ -251,8 +255,9 @@ const Game = (() => {
 
   // ---------- gambar ----------
   function overlay() {
-    const g = G, cv = g.ov, x = g.ovx, r = cv.getBoundingClientRect();
-    const w = Math.max(2, Math.round(r.width)), h = Math.max(2, Math.round(r.height));
+    const g = G, cv = g.ov, x = g.ovx;
+    if (g.frame++ % 30 === 0 || !g.ovW) { const r = cv.getBoundingClientRect(); g.ovW = Math.max(2, Math.round(r.width)); g.ovH = Math.max(2, Math.round(r.height)); }
+    const w = g.ovW, h = g.ovH;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     x.clearRect(0, 0, w, h);
     const dipakai = new Set();
@@ -260,7 +265,7 @@ const Game = (() => {
       if (p.hidup && p.o) {
         dipakai.add(p.o);
         let warna = p.warna, tebal = 3;
-        if (g.light === 'red' && g.armed && p.meter > 0.6) { warna = '#ff2b2b'; tebal = 5; }
+        if (g.light === 'red' && p.armed && p.meter > 0.6) { warna = '#ff2b2b'; tebal = 5; }
         Vision.kotak(x, w, h, p.o.box, warna, p.nama, tebal);
       } else if (!p.hidup && p.lastBox) {
         Vision.silang(x, w, h, p.lastBox, p.nama);
@@ -271,6 +276,7 @@ const Game = (() => {
 
   function gambar(t) {
     const g = G;
+    g.ctx.setTransform(960 / Scene.W, 0, 0, 960 / Scene.W, 0, 0);
     Scene.render(g.ctx, g.arena, t, { turn: g.turn, light: g.light });
     overlay();
     g.hudT -= 1;
